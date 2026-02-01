@@ -1,0 +1,30 @@
+# Core
+fastapi
+uvicorn
+python-dotenv
+
+# Pydantic
+pydantic
+pydantic-settings
+
+# AI & Orchestration
+openai
+instructor
+google-genai
+
+# Vector Database
+faiss-cpu
+
+# PDF Generation
+typst
+
+# File Processing
+pypdf
+tiktoken
+
+# Utilities
+requests
+cachetools
+jinja2
+python-multipart
+playwright

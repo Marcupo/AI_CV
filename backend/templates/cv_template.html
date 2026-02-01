@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV - Marco Vlajković</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+
+        :root {
+            --primary-color: #004a99;
+            --text-color: #1a1a1a;
+            --light-gray: #f9fafb;
+            --border-color: #d1d5db;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+            background-color: #525659;
+            color: var(--text-color);
+        }
+
+        .page {
+            width: 210mm;
+            height: 297mm;
+            padding: 20mm 25mm;
+            margin: 10mm auto;
+            background: white;
+            box-sizing: border-box;
+            page-break-after: always;
+            position: relative;
+            display: block;
+        }
+
+        /* En-tête */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 35px;
+            margin-bottom: 20px;
+        }
+
+        .photo {
+            width: 110px;
+            height: 130px;
+            object-fit: cover;
+            border: 1px solid var(--border-color);
+        }
+
+        .identity h1 {
+            margin: 0;
+            font-size: 32px;
+            color: var(--primary-color);
+            text-transform: uppercase;
+        }
+
+        .cv-title {
+            font-size: 22px;
+            font-weight: 300;
+            color: #4b5563;
+            margin-top: 6px;
+        }
+
+        /* Barre de contact - Optimisée ATS */
+        .contact-info {
+            border-top: 2px solid var(--primary-color);
+            border-bottom: 2px solid var(--primary-color);
+            padding: 12px 0;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 11px;
+            color: #374151;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .contact-info span:not(:last-child)::after {
+            content: "|";
+            margin-left: 8px;
+            color: var(--border-color);
+        }
+
+        .contact-info a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        /* Section USP */
+        .usp {
+            background-color: var(--light-gray);
+            padding: 25px;
+            border-left: 5px solid var(--primary-color);
+            font-style: italic;
+            margin-bottom: 40px;
+            font-size: 16px;
+        }
+
+        h2 {
+            font-size: 19px;
+            color: var(--primary-color);
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-top: 35px;
+            margin-bottom: 20px;
+        }
+
+        /* Liste de compétences - Verticale */
+        .skills-container-vertical {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .skill-category h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #374151;
+            margin: 0 0 5px 0;
+            text-transform: capitalize;
+        }
+
+        .skill-category ul {
+            margin: 0;
+            padding-left: 20px;
+            font-size: 14px;
+            color: var(--text-color);
+        }
+
+        .skill-category li {
+            margin-bottom: 4px;
+        }
+
+        /* Grilles Expériences / Formation / Langues */
+        .item-row {
+            display: grid;
+            grid-template-columns: 1.5fr 2fr 1fr;
+            gap: 15px;
+            margin-bottom: 24px;
+            font-size: 15px;
+        }
+
+        .item-row .bold {
+            font-weight: 700;
+        }
+
+        .item-row .date {
+            text-align: right;
+            color: #6b7280;
+        }
+
+        .lang-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            font-size: 15px;
+        }
+
+        @media print {
+            body {
+                background: none;
+            }
+
+            .page {
+                margin: 0;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="page">
+        <header class="header">
+            <!-- Ensure image path is handled correctly by renderer or keep relative if base_url is set -->
+            <img src="photo_marco.jpg" alt="Marco Vlajković" class="photo">
+            <div class="identity">
+                <h1>Marco Vlajković</h1>
+                <div class="cv-title">{{ cv.title }}</div>
+            </div>
+        </header>
+
+        <div class="contact-info">
+            <span>1217 Meyrin</span>
+            <span>+41 76 693 95 28</span>
+            <span>marco.vlajkovic@gmail.com</span>
+            <span><a href="https://linkedin.com/in/marcovlajkovic">linkedin.com/in/marcovlajkovic</a></span>
+            <span>Nationalité : Suisse</span>
+            <span>Permis B</span>
+            <span>Disponibilité : Immédiate</span>
+        </div>
+
+        <div class="usp">
+            {{ cv.usp }}
+        </div>
+
+        <section>
+            <h2>Compétences</h2>
+            <div class="skills-container-vertical">
+                {% for category in cv.skills %}
+                <div class="skill-category">
+                    <h3>{{ category.category }}</h3>
+                    <ul>
+                        {% for item in category.items %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <div class="page">
+        <section>
+            <h2>Expérience professionnelle</h2>
+
+            <div class="item-row">
+                <span class="bold">Développeur Front-end</span>
+                <span>Ned taxi Genève</span>
+                <span class="date">2020 - 2025</span>
+            </div>
+
+            <div class="item-row">
+                <span class="bold">Software QA Engineer</span>
+                <span>Infomaniak Network SA</span>
+                <span class="date">2023 - 2024</span>
+            </div>
+
+            <div class="item-row">
+                <span class="bold">Technicien IT événementiel</span>
+                <span>Geneva E-Sport</span>
+                <span class="date">2023</span>
+            </div>
+
+            <div class="item-row">
+                <span class="bold">Technical Stream assistant</span>
+                <span>Mekoww Twitch</span>
+                <span class="date">2019 - 2021</span>
+            </div>
+
+            <div class="item-row">
+                <span class="bold">Caissier</span>
+                <span>Coop City Meyrin</span>
+                <span class="date">2020</span>
+            </div>
+
+            <div class="item-row">
+                <span class="bold">Joueur e-sport</span>
+                <span>Absolute frost</span>
+                <span class="date">2019</span>
+            </div>
+        </section>
+
+        <section>
+            <h2>Formation</h2>
+            <div class="item-row">
+                <span class="bold">Bachelor Ingénierie TI</span>
+                <span>HEPIA (Logiciels et Systèmes complexes)</span>
+                <span class="date">2017 - 2020</span>
+            </div>
+        </section>
+
+        <section>
+            <h2>Service Civil</h2>
+            <div class="item-row">
+                <span class="bold">EMS Les Franchises</span>
+                <span>Service terminé</span>
+                <span class="date">2021 - 2022</span>
+            </div>
+        </section>
+
+        <section>
+            <h2>Langues</h2>
+            <div class="lang-grid">
+                <div><strong>Français :</strong> Maternelle</div>
+                <div><strong>Anglais :</strong> C1</div>
+                <div><strong>Portugais :</strong> Maternelle</div>
+                <div><strong>Serbe :</strong> Maternelle</div>
+            </div>
+        </section>
+    </div>
+
+</body>
+
+</html>

@@ -1,0 +1,121 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.env.local
+.venv
+.env # Often contains sensitive local keys
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Next.js
+.next/
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# Logs
+*.log
+logs/
+storage/logs/
+
+# Storage - Keep structure but ignore content (except gitkeeps)
+storage/vectors/*
+!storage/vectors/.gitkeep
+imports/*
+!imports/.gitkeep
+exports/*
+!exports/.gitkeep
+backend/exports/*
+backend/test_exports/*
+backend/storage/*
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/.env
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+ehthumbs_vista.db
+*.lnk
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.iml
+
+# Backup files
+*.bak
+*.orig
+*.tmp
+
+# Test output
+test_*.pdf
+output_test_*.pdf
+test_cv_*.pdf
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Python cache
+cache_tool/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# pytest
+.pytest_cache/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Large files
+*.pdf
+*.mp4
+*.mov
+*.typ
+*.pkl
+*.json
+
+# Frontend specific
+frontend/.swc/
