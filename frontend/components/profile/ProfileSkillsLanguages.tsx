@@ -16,7 +16,7 @@ interface Skill {
 interface Language {
   id: string;
   language: string;
-  level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+  level: "native" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 }
 
 interface ProfileSkillsLanguagesProps {
@@ -27,7 +27,7 @@ interface ProfileSkillsLanguagesProps {
   lang: "fr" | "en";
 }
 
-const LANGUAGE_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+const LANGUAGE_LEVELS = ["native", "A1", "A2", "B1", "B2", "C1", "C2"] as const;
 
 export default function ProfileSkillsLanguages({ 
   skills, 
@@ -37,6 +37,7 @@ export default function ProfileSkillsLanguages({
   lang 
 }: ProfileSkillsLanguagesProps) {
   const [newSkillInput, setNewSkillInput] = useState<Record<string, string>>({});
+
 
   const t = {
     skillsTitle: lang === "fr" ? "Compétences" : "Skills",
@@ -55,6 +56,7 @@ export default function ProfileSkillsLanguages({
       ? "Aucune langue ajoutée."
       : "No languages added.",
     levelDescriptions: {
+      native: lang === "fr" ? "Langue Maternelle" : "Native",
       A1: lang === "fr" ? "Débutant" : "Beginner",
       A2: lang === "fr" ? "Élémentaire" : "Elementary",
       B1: lang === "fr" ? "Intermédiaire" : "Intermediate",
@@ -130,6 +132,8 @@ export default function ProfileSkillsLanguages({
     );
   };
 
+
+
   return (
     <div className="space-y-6">
       {/* Skills Section */}
@@ -169,12 +173,11 @@ export default function ProfileSkillsLanguages({
                     className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400 font-medium"
                   />
 
-                  {/* Skills tags */}
                   <div className="flex flex-wrap gap-2">
-                    {skill.items.map((item, idx) => (
+                    {(skill.items || []).map((item, idx) => (
                       <span
                         key={idx}
-                        className="inline-flex items-center gap-1 px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm group/tag"
+                        className="inline-flex items-center gap-1 px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm group/tag animate-in zoom-in fade-in duration-300"
                       >
                         {item}
                         <button

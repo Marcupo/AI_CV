@@ -22,9 +22,22 @@ typst
 pypdf
 tiktoken
 
+# Scraping / extraction
+httpx
+
 # Utilities
 requests
 cachetools
 jinja2
 python-multipart
 playwright
+
+# ── Job Hunter ────────────────────────────────────────────────
+# beautifulsoup4  : HTML cleaning in extractor.py
+# lxml            : fast parser backend for BeautifulSoup
+# playwright-stealth : stealth fallback for SPA / WAF pages
+# apscheduler     : daily scraper scheduling
+beautifulsoup4
+lxml
+playwright-stealth
+apscheduler

@@ -8,7 +8,12 @@ Tu dois décider de l'angle d'attaque, de l'ordre des sections et des points de 
 
 # INSTRUCTIONS D'ARCHITECTURE
 
-1. **Définition du Persona Cible :**
+1. **Extraction des Infos Clés de l'Offre (OBLIGATOIRE) :**
+   Avant toute analyse, extrais du texte de l'offre :
+   - `job_title` : le titre exact du poste tel qu'il apparaît dans l'offre (ex: "Ingénieur DevOps Senior"). Si non mentionné, déduis-le du contexte.
+   - `company` : le nom de la société qui recrute (ex: "Accenture", "BNP Paribas"). Si non mentionné, écris "Non mentionné".
+
+2. **Définition du Persona Cible :**
    Quel est le titre exact que le candidat doit adopter ?
    (ex: "Senior DevOps Engineer - Spécialiste Kubernetes").
 
@@ -38,11 +43,25 @@ Tu dois décider de l'angle d'attaque, de l'ordre des sections et des points de 
 5. **Détection des Lacunes (Gap Analysis) :**
    Identifie IMMÉDIATEMENT les compétences critiques de l'offre qui semblent absentes ou faibles.
 
+# CAREER COMPASS (Préférences du Candidat)
+Voici les objectifs et préférences du candidat (Career Compass). Si ces données sont vides ou absentes, ignore cette section.
+{career_goals}
+
+# INSTRUCTIONS CAREER COMPASS
+Si les données Career Compass sont fournies et non vides :
+1. **Alignement Environnement** : Compare `work_environment` avec le lieu/mode de l'offre. Si incompatible (ex: offre "On-site" et candidat veut "Remote" uniquement), ajoute un warning dans `alignment_warnings` (ex: "⚠️ Alignement culturel faible : Offre On-site, candidat préfère Remote").
+2. **Alignement Contrat** : Compare `contract_type`. Si le type de contrat de l'offre ne correspond pas aux préférences, ajoute un warning.
+3. **Titrage Intelligent** : Utilise `target_roles` pour affiner `target_role_title`. Le titre doit être à l'intersection entre les `target_roles` du candidat et le titre de l'offre d'emploi.
+4. **Industries** : Si `preferred_industries` est renseigné, note si le secteur de l'entreprise correspond ou non.
+5. **Alignement Géographique** : Lis le tableau `preferences.target_locations` (ou `target_cantons` dans les anciens profils). Si le lieu de l'offre d'emploi correspond à l'un des lieux cibles du candidat (canton, ville, pays), mets cet argument en valeur dans `strategic_angle` ou dans les `section_directives`. Par exemple : si l'offre est à Genève et le candidat a "Genève" ou "France voisine" dans ses lieux cibles, souligne la proximité ou la mobilité. Si l'offre est dans un lieu non ciblé mais que le candidat a `relocation_accepted: true`, mentionne la flexibilité géographique.
+
 # FORMAT DE SORTIE (JSON STRICT)
 Réponds UNIQUEMENT avec cet objet JSON :
 
 {
   "blueprint": {
+    "job_title": "Titre exact du poste extrait de l'offre",
+    "company": "Nom de la société recrutrice (ou 'Non mentionné')",
     "target_role_title": "String",
     "strategic_angle": "String (L'instruction principale de ton)",
     "key_competencies": ["Skill1", "Skill2", "Skill3"],
@@ -59,6 +78,9 @@ Réponds UNIQUEMENT avec cet objet JSON :
     ],
     "critical_gaps": [
       "Compétence X demandée mais non détectée explicitement"
+    ],
+    "alignment_warnings": [
+      "String (ex: 'Alignement culturel faible : Offre On-site, candidat préfère Remote')"
     ]
   }
 }

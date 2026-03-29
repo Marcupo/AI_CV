@@ -8,6 +8,16 @@ from datetime import datetime
 import jinja2
 
 
+import json
+
+
+def _nuclear_sanitize_typst(data_dict: dict) -> dict:
+    """Nuclear sanitization: convert to JSON string, strip all angle brackets, parse back."""
+    json_str = json.dumps(data_dict)
+    json_str = json_str.replace('<', '').replace('>', '')
+    return json.loads(json_str)
+
+
 class TypstPDFGenerator:
     """Generate PDF using Typst"""
     
@@ -16,9 +26,9 @@ class TypstPDFGenerator:
         self.storage_path.mkdir(parents=True, exist_ok=True)
     
     async def generate(self, cv_data: CVData, filename: str, job_analysis: dict = None) -> Optional[Path]:
-        """Generate PDF from CV data using Playwright or Typst fallback"""
+        """Generate PDF from CV data using Typst directly (Playwright disabled)"""
         
-        # Ensure image resource is available in the storage path for HTML to load
+        # Ensure image resource is available in the storage path for Typst to load
         try:
             image_name = "photo_marco.jpg"
             image_source = Path(__file__).parent / "templates" / image_name
@@ -30,38 +40,24 @@ class TypstPDFGenerator:
         except Exception as e:
             print(f"Warning: Could not copy image resource: {e}")
 
-        # Priority 1: HTML Template with Playwright
+        # Priority: Clean the data to avoid <gmail.com> and other Typst label errors
         try:
-            # Generate HTML content
-            if job_analysis:
-                html_content = self._create_html_content_from_template(cv_data, job_analysis)
+            if hasattr(cv_data, "model_dump"):
+                sanitized_dict = _nuclear_sanitize_typst(cv_data.model_dump())
             else:
-                html_content = self._create_html_content(cv_data)
-            
-            pdf_path = self.storage_path / f"{filename}.pdf"
-            
-            print(f"Generating PDF with Playwright to: {pdf_path}")
-            
-            # Use asyncio.to_thread to run the synchronous Playwright code in a separate thread
-            # This avoids the NotImplementedError on Windows with ProactorEventLoop vs SelectorEventLoop
-            import asyncio
-            result_path = await asyncio.to_thread(
-                self._generate_pdf_sync, 
-                html_content, 
-                pdf_path, 
-                filename
-            )
-            
-            if result_path:
-                return result_path
-            else:
-                return self._generate_with_typst(cv_data, filename, job_analysis)
-
+                sanitized_dict = _nuclear_sanitize_typst(cv_data.dict())
+            cv_data = CVData(**sanitized_dict)
         except Exception as e:
-            print(f"Error generating PDF with Playwright: {e}, falling back to Typst")
+            print(f"Warning: Could not sanitize CV Data: {e}")
+
+        # Use Typst natively
+        try:
+            return self._generate_with_typst(cv_data, filename, job_analysis)
+        except Exception as e:
+            print(f"Error generating PDF with Typst: {e}")
             import traceback
             traceback.print_exc()
-            return self._generate_with_typst(cv_data, filename, job_analysis)
+            return self._fallback_generate(cv_data, filename)
 
     def _generate_pdf_sync(self, html_content: str, pdf_path: Path, filename: str) -> Optional[Path]:
         """Synchronous PDF generation using Playwright (running in thread)"""
@@ -134,12 +130,28 @@ class TypstPDFGenerator:
             print(f"Error generating PDF with Typst: {e}")
             return self._fallback_generate(cv_data, filename)
     
-    def _escape_typst(self, text: str) -> str:
-        """Escape special characters for Typst"""
+    def _strip_angle_brackets(self, text: str) -> str:
+        """Remove surrounding angle brackets from email/URL like <user@example.com> -> user@example.com"""
         if not text:
             return text
+        text = text.strip()
+        if text.startswith('<') and text.endswith('>'):
+            text = text[1:-1]
+        return text
+
+    def _escape_typst(self, text: str) -> str:
+        """Escape special characters for Typst.
+        
+        Typst treats <> as label delimiters (e.g. <my-label>), so injecting
+        raw angle brackets in content can cause compile errors like
+        'label <gmail.com> does not exist'. We strip them first, then
+        replace any remaining ones with the Unicode equivalents.
+        """
+        if not text:
+            return text
+        # Strip surrounding angle brackets (e.g. from RFC-5321 email format)
+        text = self._strip_angle_brackets(text)
         # Escape backslash FIRST, then other special characters
-        # Don't use raw strings - we want actual backslashes in the output
         text = text.replace('\\', '\\\\')  # Escape existing backslashes first
         text = text.replace('#', '\\#')
         text = text.replace('$', '\\$')
@@ -149,8 +161,10 @@ class TypstPDFGenerator:
         text = text.replace('}', '\\}')
         text = text.replace('[', '\\[')
         text = text.replace(']', '\\]')
-        text = text.replace('<', '\\<')
-        text = text.replace('>', '\\>')
+        # Replace < and > with Unicode angle-bracket look-alikes to avoid
+        # Typst parsing them as label references.
+        text = text.replace('<', '\u2039')  # ‹
+        text = text.replace('>', '\u203a')  # ›
         text = text.replace('*/', '*\\/')
         return text
     
@@ -328,7 +342,7 @@ class TypstPDFGenerator:
 )[
     #align(center)[
         #text(size: 9pt, fill: rgb("#374151"))[
-            1217 Meyrin | +41 76 693 95 28 | marco.vlajkovic@gmail.com | linkedin.com/in/marcovlajkovic | Nationalité : Suisse | Permis B | Disponibilité : Immédiate
+            1217 Meyrin | +41 76 693 95 28 | marco.vlajkovic\@gmail.com | linkedin.com/in/marcovlajkovic | Nationalité : Suisse | Permis B | Disponibilité : Immédiate
         ]
     ]
 ]
@@ -373,25 +387,13 @@ class TypstPDFGenerator:
         return typst_template
     
     def _fallback_generate(self, cv_data: CVData, filename: str) -> Optional[Path]:
-        """Fallback PDF generation without Typst - GUARANTEED to return a file"""
-            # Try weasyprint first
-        try:
-            from weasyprint import HTML
-            import io
-            
-            # Use the template engine for Weasyprint availability too
-            html_content = self._create_html_content_from_template(cv_data)
-            pdf_path = self.storage_path / f"{filename}.pdf"
-            
-            HTML(string=html_content).write_pdf(str(pdf_path))
-            print(f"PDF generated with weasyprint: {pdf_path}")
-            return pdf_path
-            
-        except ImportError:
-            print("Weasyprint not available, falling back to text format")
-        except Exception as e:
-            print(f"Weasyprint generation failed: {e}, falling back to text format")
+        """Fallback PDF generation - GUARANTEED to return a file.
         
+        WeasyPrint has been removed from this chain: it requires libgobject-2.0-0
+        which is not available on Windows without a complex GTK install. Since
+        Playwright (Priority 1) and Typst (Priority 2) are the real PDF engines,
+        this fallback goes straight to a plain-text file which always succeeds.
+        """
         # Text fallback - THIS MUST ALWAYS SUCCEED
         try:
             text_path = self.storage_path / f"{filename}.txt"

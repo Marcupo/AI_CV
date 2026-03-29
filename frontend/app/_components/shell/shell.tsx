@@ -18,7 +18,6 @@ function Sidebar() {
         <AppLink href="/apps/cv-generator" icon="file-text" label="CV Generator" />
         <AppLink href="/apps/job-hunter" icon="search" label="Job Hunter" />
         <AppLink href="/apps/templates" icon="layout" label="Template Studio" />
-        <AppLink href="/apps/auditor" icon="shield" label="CV Auditor" />
       </div>
     </nav>
   )

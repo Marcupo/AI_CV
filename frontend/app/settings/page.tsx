@@ -32,8 +32,7 @@ export default function SettingsPage() {
           ...prev,
           ...data,
         }));
-      } catch (error) {
-        console.error("Failed to load settings:", error);
+      } catch {
       }
     };
     loadSettings();

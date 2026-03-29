@@ -119,3 +119,15 @@ __pycache__/
 
 # Frontend specific
 frontend/.swc/
+*.tsbuildinfo
+
+#backend rajouté a la main
+backend/exports/*
+backend/storage/*
+backend/test_exports/*
+
+# Debug fixtures (developer-specific URLs)
+backend/tests/fixtures/debug_urls.txt
+
+# DB storage
+storage/*.db

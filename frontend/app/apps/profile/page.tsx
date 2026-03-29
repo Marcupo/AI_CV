@@ -3,15 +3,21 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { 
   User, Briefcase, GraduationCap, Wrench, FolderKanban, Save, CheckCircle, Loader2,
-  Upload, Sparkles, AlertTriangle, X, FileText
+  Upload, Sparkles, AlertTriangle, X, FileText, Wand2, Compass, Paperclip
 } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
 
 import ProfilePersonalInfo, { PersonalInfo } from "@/components/profile/ProfilePersonalInfo";
 import ProfileExperiences, { Experience } from "@/components/profile/ProfileExperiences";
 import ProfileEducation, { Education } from "@/components/profile/ProfileEducation";
 import ProfileSkillsLanguages, { Skill, Language } from "@/components/profile/ProfileSkillsLanguages";
 import ProfileProjectsHobbies, { Project, Hobby } from "@/components/profile/ProfileProjectsHobbies";
-import AIReadinessWidget from "@/components/profile/AIReadinessWidget";
+import ProfileAIAssistant from "@/components/profile/ProfileAIAssistant";
+import CareerWidgets, { CareerCompassData, DEFAULT_CAREER_COMPASS } from "@/components/profile/CareerWidgets";
+import DocScannerWidget from "@/components/profile/DocScannerWidget";
+import ProfileDataManagement from "@/components/profile/ProfileDataManagement";
+import { AIReadinessWidget } from "@/components/profile";
+import { useAppStore } from "@/stores/useAppStore";
 
 interface ProfileData {
   personal: PersonalInfo;
@@ -21,6 +27,7 @@ interface ProfileData {
   languages: Language[];
   projects: Project[];
   hobbies: Hobby[];
+  careerCompass: CareerCompassData;
 }
 
 const DEFAULT_PROFILE: ProfileData = {
@@ -39,6 +46,7 @@ const DEFAULT_PROFILE: ProfileData = {
   languages: [],
   projects: [],
   hobbies: [],
+  careerCompass: DEFAULT_CAREER_COMPASS,
 };
 
 // Backend Types
@@ -56,6 +64,12 @@ interface BackendPersonalInfo {
   linkedin_url?: string;
   portfolio_url?: string;
   availability?: string;
+  photo_url?: string;
+  gender?: string;
+  gender_other?: string;
+  birth_year?: number;
+  nationality?: string;
+  driving_licenses?: string[];
 }
 
 interface BackendProfile {
@@ -82,6 +96,12 @@ const adaptBackendToFrontend = (backend: BackendProfile): ProfileData => {
       linkedin: p.linkedin_url || "",
       portfolio: p.portfolio_url || "",
       availability: (p.availability as any) || "immediate",
+      photoUrl: p.photo_url || "",
+      gender: (p.gender as any) || "",
+      genderOther: p.gender_other || "",
+      birthYear: p.birth_year || undefined,
+      nationality: p.nationality || "",
+      drivingLicenses: p.driving_licenses || [],
     },
     experiences: backend.experiences?.map((e: any) => ({ ...e, id: e.id || Math.random().toString(36).substr(2, 9) })) || [],
     education: backend.education?.map((e: any) => ({ ...e, id: e.id || Math.random().toString(36).substr(2, 9) })) || [],
@@ -93,6 +113,7 @@ const adaptBackendToFrontend = (backend: BackendProfile): ProfileData => {
     languages: backend.languages?.map((l: any) => ({ ...l, id: l.id || Math.random().toString(36).substr(2, 9) })) || [],
     projects: backend.projects?.map((pr: any) => ({ ...pr, id: pr.id || Math.random().toString(36).substr(2, 9) })) || [],
     hobbies: backend.hobbies?.map((h: any) => ({ ...h, id: h.id || Math.random().toString(36).substr(2, 9) })) || [],
+    careerCompass: (backend as any).career_compass || DEFAULT_CAREER_COMPASS,
   };
 };
 
@@ -111,6 +132,12 @@ const adaptFrontendToBackend = (frontend: ProfileData): BackendProfile => {
       linkedin_url: frontend.personal.linkedin,
       portfolio_url: frontend.personal.portfolio,
       availability: frontend.personal.availability,
+      photo_url: frontend.personal.photoUrl || undefined,
+      gender: frontend.personal.gender || undefined,
+      gender_other: frontend.personal.genderOther || undefined,
+      birth_year: frontend.personal.birthYear ? Number(frontend.personal.birthYear) : undefined,
+      nationality: frontend.personal.nationality || undefined,
+      driving_licenses: frontend.personal.drivingLicenses?.length ? frontend.personal.drivingLicenses : undefined,
     },
     experiences: frontend.experiences,
     education: frontend.education,
@@ -118,10 +145,11 @@ const adaptFrontendToBackend = (frontend: ProfileData): BackendProfile => {
     languages: frontend.languages,
     projects: frontend.projects,
     hobbies: frontend.hobbies,
-  };
+    career_compass: frontend.careerCompass,
+  } as any;
 };
 
-type TabId = "personal" | "experiences" | "education" | "skills" | "projects";
+type TabId = "personal" | "experiences" | "education" | "skills" | "projects" | "career" | "assistant";
 
 export default function ProfilePage() {
   const [lang, setLang] = useState<"fr" | "en">("fr");
@@ -130,13 +158,15 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
-  const [hasChanges, setHasChanges] = useState(false);
+  const hasUnsavedChanges = useAppStore(state => state.hasUnsavedChanges);
+  const setHasUnsavedChanges = useAppStore(state => state.setHasUnsavedChanges);
   
   // CV Import states
   const [showImportModal, setShowImportModal] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const t = {
@@ -150,6 +180,8 @@ export default function ProfilePage() {
       education: lang === "fr" ? "Formation" : "Education",
       skills: lang === "fr" ? "Compétences" : "Skills",
       projects: lang === "fr" ? "Projets" : "Projects",
+      career: lang === "fr" ? "Ma Recherche" : "My Search",
+      assistant: lang === "fr" ? "Assistant IA" : "AI Assistant",
     },
     save: lang === "fr" ? "Sauvegarder" : "Save",
     saving: lang === "fr" ? "Sauvegarde..." : "Saving...",
@@ -183,6 +215,8 @@ export default function ProfilePage() {
     { id: "education", label: t.tabs.education, icon: <GraduationCap className="w-4 h-4" /> },
     { id: "skills", label: t.tabs.skills, icon: <Wrench className="w-4 h-4" /> },
     { id: "projects", label: t.tabs.projects, icon: <FolderKanban className="w-4 h-4" /> },
+    { id: "career", label: t.tabs.career, icon: <Compass className="w-4 h-4" /> },
+    { id: "assistant", label: t.tabs.assistant, icon: <Wand2 className="w-4 h-4" /> },
   ];
 
   // Check if profile is empty (new user)
@@ -212,14 +246,14 @@ export default function ProfilePage() {
 
   // Auto-save with debounce
   useEffect(() => {
-    if (!hasChanges) return;
+    if (!hasUnsavedChanges) return;
 
     const saveTimeout = setTimeout(() => {
       saveProfile();
     }, 2000);
 
     return () => clearTimeout(saveTimeout);
-  }, [profile, hasChanges]);
+  }, [profile, hasUnsavedChanges]);
 
   // Toast auto-dismiss
   useEffect(() => {
@@ -231,6 +265,43 @@ export default function ProfilePage() {
 
   const loadProfile = async () => {
     setLoading(true);
+    // Load localStorage early so we can merge careerCompass if needed
+    let localCareerCompass: CareerCompassData | null = null;
+    const localProfile = localStorage.getItem("user-profile");
+    if (localProfile) {
+      try {
+        const parsed = JSON.parse(localProfile);
+        if (parsed.careerCompass) localCareerCompass = parsed.careerCompass;
+      } catch { /* ignore */ }
+    }
+
+    try {
+      const response = await fetch("http://localhost:8000/profile");
+      if (response.ok) {
+        const data = await response.json();
+        if (data && Object.keys(data).length > 0) {
+          const adapted = adaptBackendToFrontend(data);
+          // Merge: if backend didn't return career_compass, use localStorage version
+          if (!(data as any).career_compass && localCareerCompass) {
+            adapted.careerCompass = localCareerCompass;
+          }
+          setProfile(adapted);
+        }
+      }
+    } catch {
+      if (localProfile) {
+        try {
+          setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(localProfile) });
+        } catch { /* ignore malformed local profile */ }
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Silent reload — updates profile data without showing loading spinner
+  // Used when the AI assistant validates a proposal, so the chat isn't unmounted
+  const silentReloadProfile = async () => {
     try {
       const response = await fetch("http://localhost:8000/profile");
       if (response.ok) {
@@ -240,19 +311,7 @@ export default function ProfilePage() {
           setProfile(adapted);
         }
       }
-    } catch (error) {
-      console.log("Backend not available, using local profile");
-      const localProfile = localStorage.getItem("user-profile");
-      if (localProfile) {
-        try {
-          setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(localProfile) });
-        } catch {
-          console.log("Failed to parse local profile");
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
+    } catch { /* non-blocking */ }
   };
 
   const saveProfile = async () => {
@@ -273,14 +332,13 @@ export default function ProfilePage() {
 
       if (response.ok) {
         setSaveStatus("saved");
-        setHasChanges(false);
+        setHasUnsavedChanges(false);
       } else {
-        setSaveStatus("saved"); 
-        setHasChanges(false);
+        setSaveStatus("error");
+        setHasUnsavedChanges(false);
       }
-    } catch (error) {
-      setSaveStatus("saved");
-      setHasChanges(false);
+    } catch {
+      setToast({ message: t.saveError, type: "error" });
     } finally {
       setSaving(false);
       setTimeout(() => setSaveStatus("idle"), 2000);
@@ -289,8 +347,8 @@ export default function ProfilePage() {
 
   const updateProfile = useCallback(<K extends keyof ProfileData>(key: K, value: ProfileData[K]) => {
     setProfile((prev) => ({ ...prev, [key]: value }));
-    setHasChanges(true);
-  }, []);
+    setHasUnsavedChanges(true);
+  }, [setHasUnsavedChanges]);
 
   // CV Import handlers
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -326,14 +384,11 @@ export default function ProfilePage() {
         setProfile(newProfile);
         localStorage.setItem("user-profile", JSON.stringify(newProfile));
         setToast({ message: t.importSuccess, type: "success" });
-        setHasChanges(false);
+        setHasUnsavedChanges(false);
       } else {
-        const error = await response.text();
-        console.error("Import error:", error);
         setToast({ message: t.importError, type: "error" });
       }
-    } catch (error) {
-      console.error("Import failed:", error);
+    } catch {
       setToast({ message: t.importError, type: "error" });
     } finally {
       setImportLoading(false);
@@ -358,10 +413,10 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-4 md:p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className={activeTab === "assistant" ? "h-full overflow-hidden bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex flex-col" : "min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-4 md:p-6"}>
+      <div className={activeTab === "assistant" ? "flex flex-col flex-1 min-h-0 px-4 pt-4" : "max-w-7xl mx-auto"}>
         {/* Header */}
-        <div className="mb-6">
+        <div className={activeTab === "assistant" ? "mb-2 flex-shrink-0" : "mb-6"}>
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-white flex items-center gap-2">
@@ -371,43 +426,20 @@ export default function ProfilePage() {
               <p className="text-white/60 mt-1">{t.subtitle}</p>
             </div>
 
-            {/* Save button */}
+            {/* Document Drawer Trigger */}
             <button
-              onClick={saveProfile}
-              disabled={saving || !hasChanges}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
-                saveStatus === "saved"
-                  ? "bg-green-600 text-white"
-                  : saveStatus === "error"
-                  ? "bg-red-600 text-white"
-                  : hasChanges
-                  ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
-                  : "bg-white/10 text-white/50 cursor-not-allowed"
-              }`}
+              onClick={() => setIsDrawerOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 transition-all text-sm font-medium"
             >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  {t.saving}
-                </>
-              ) : saveStatus === "saved" ? (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  {t.saved}
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  {t.save}
-                </>
-              )}
+              <Paperclip className="w-4 h-4 text-purple-400" />
+              {lang === "fr" ? "Gérer mes documents" : "Manage My Documents"}
             </button>
           </div>
         </div>
 
-        {/* CV Import Zone */}
-        <div className={`mb-6 ${isProfileEmpty ? "" : ""}`}>
-          <div className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition-all ${
+        {/* CV Import Zone - only show for empty profiles (onboarding) */}
+        {isProfileEmpty && activeTab !== "assistant" && activeTab !== "career" && (
+          <div className={`mb-6 relative overflow-hidden rounded-2xl border-2 border-dashed transition-all ${
             isProfileEmpty 
               ? "border-purple-400/50 bg-gradient-to-r from-purple-600/20 to-pink-600/20" 
               : "border-white/20 bg-white/5 hover:border-purple-400/50 hover:bg-purple-600/10"
@@ -469,14 +501,14 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Main content */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Left: Form content */}
-          <div className="lg:col-span-3 space-y-6">
+        <div className={activeTab === "assistant" ? "flex-1 min-h-0 flex flex-col" : "grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6"}>
+          {/* Form content */}
+          <div className={activeTab === "assistant" ? "flex-1 min-h-0 flex flex-col" : "space-y-6"}>
             {/* Tab Navigation */}
-            <div className="flex flex-wrap gap-2 bg-black/20 backdrop-blur-xl rounded-xl p-2 border border-white/10">
+            <div className="flex flex-wrap gap-2 bg-black/20 backdrop-blur-xl rounded-xl p-2 border border-white/10 flex-shrink-0">
               {tabConfig.map((tab) => (
                 <button
                   key={tab.id}
@@ -494,7 +526,7 @@ export default function ProfilePage() {
             </div>
 
             {/* Tab content */}
-            <div className="min-h-[500px]">
+            <div className={activeTab === "assistant" ? "flex-1 min-h-0" : "min-h-[500px]"}>
               {activeTab === "personal" && (
                 <ProfilePersonalInfo
                   data={profile.personal}
@@ -538,15 +570,141 @@ export default function ProfilePage() {
                   lang={lang}
                 />
               )}
+
+              {activeTab === "career" && (
+                <CareerWidgets
+                  data={profile.careerCompass}
+                  onChange={(d: CareerCompassData) => updateProfile("careerCompass", d)}
+                  lang={lang}
+                />
+              )}
+
+              <div className={activeTab !== "assistant" ? "hidden" : "h-full"}>
+                <ProfileAIAssistant
+                  lang={lang}
+                  onProfileUpdated={() => silentReloadProfile()}
+                />
+              </div>
             </div>
           </div>
 
-          {/* Right: AI Readiness Widget */}
-          <div className="lg:col-span-1">
-            <AIReadinessWidget profile={profile} lang={lang} />
-          </div>
+          {/* AI Readiness Sidebar — visible on xl+ screens */}
+          {activeTab !== "assistant" && (
+            <div className="hidden xl:block">
+              <AIReadinessWidget
+                profile={{
+                  personal: {
+                    fullName: profile.personal.fullName,
+                    email: profile.personal.email,
+                    phone: profile.personal.phone,
+                    location: profile.personal.location,
+                    linkedin: profile.personal.linkedin,
+                    portfolio: profile.personal.portfolio,
+                    availability: profile.personal.availability,
+                  },
+                  experiences: profile.experiences,
+                  education: profile.education,
+                  skills: profile.skills,
+                  languages: profile.languages,
+                  projects: profile.projects,
+                  hobbies: profile.hobbies,
+                }}
+                lang={lang}
+                onNavigate={(section) => {
+                  const tabMap: Record<string, string> = {
+                    personal: "personal",
+                    experiences: "experiences",
+                    education: "education",
+                    skills: "skills",
+                    languages: "skills",
+                    projects: "projects",
+                    hobbies: "projects",
+                  };
+                  setActiveTab((tabMap[section] ?? section) as typeof activeTab);
+                }}
+              />
+            </div>
+          )}
         </div>
+
+        {/* Document Drawer */}
+        <Dialog.Root open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0" />
+            <Dialog.Content className="fixed right-0 top-0 bottom-0 z-[100] w-full max-w-sm bg-background/95 backdrop-blur-sm border-l border-white/10 shadow-2xl p-6 overflow-y-auto data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right focus:outline-none flex flex-col">
+              <div className="flex items-center justify-between mb-6">
+                <Dialog.Title className="text-lg font-bold text-white flex items-center gap-2">
+                  <Paperclip className="w-5 h-5 text-purple-400" />
+                  {lang === "fr" ? "Mes Documents" : "My Documents"}
+                </Dialog.Title>
+                <Dialog.Close asChild>
+                  <button className="p-1.5 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </Dialog.Close>
+              </div>
+              
+              <div className="flex-1">
+                <DocScannerWidget lang={lang} />
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+
+        {/* Data Management Section */}
+        {activeTab !== "assistant" && (
+          <ProfileDataManagement 
+            lang={lang} 
+            onImportSuccess={() => {
+              loadProfile();
+              setToast({ message: "Profil importé avec succès !", type: "success" });
+            }} 
+          />
+        )}
       </div>
+      
+      {/* Sticky Bottom Save Bar */}
+      {activeTab !== "assistant" && (
+        <div className="sticky bottom-0 z-40 w-full p-4 bg-slate-900/80 backdrop-blur-md border-t border-white/10 flex justify-end mt-8 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
+            <button
+              onClick={saveProfile}
+              disabled={saving || !hasUnsavedChanges}
+              className={`flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all ${
+                saveStatus === "saved"
+                  ? "bg-green-600 text-white"
+                  : saveStatus === "error"
+                  ? "bg-red-600 text-white"
+                  : hasUnsavedChanges
+                  ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90 hover:shadow-lg hover:-translate-y-0.5"
+                  : "bg-white/10 text-white/50 cursor-not-allowed"
+              }`}
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  {t.saving}
+                </>
+              ) : saveStatus === "saved" ? (
+                <>
+                  <CheckCircle className="w-5 h-5" />
+                  {t.saved}
+                </>
+              ) : (
+                <>
+                  <Save className="w-5 h-5" />
+                  {hasUnsavedChanges && (
+                    <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse relative">
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75 animate-ping"></span>
+                    </span>
+                  )}
+                  {hasUnsavedChanges 
+                    ? (lang === "fr" ? "Sauvegarder les modifications" : "Save modifications")
+                    : t.save}
+                </>
+              )}
+            </button>
+        </div>
+      )}
 
       {/* Confirmation Modal */}
       {showImportModal && (

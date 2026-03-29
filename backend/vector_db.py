@@ -148,6 +148,33 @@ class VectorStore:
         self._create_new_index()
         self.save_index()
 
+    def purge_all(self) -> None:
+        """Pre-Purge: wipe the vector store completely (disk + memory).
+
+        This is the "Fail-safe" / Pre-Purge pattern: before every generation
+        run the FAISS index files are physically deleted so the store is truly
+        ephemeral — it can only contain the context of the *current* generation.
+
+        Raises:
+            OSError: only if a file exists but cannot be removed (permission
+                     error, locked file, …).  Missing files are silently ignored.
+        """
+        # Physical deletion of persisted files
+        index_path = self.storage_path / "faiss_index.bin"
+        docs_path = self.storage_path / "documents.pkl"
+
+        for path in (index_path, docs_path):
+            try:
+                path.unlink(missing_ok=True)
+                print(f"[Pre-Purge] Deleted {path.name}")
+            except OSError as exc:
+                print(f"[Pre-Purge] WARNING — could not delete {path.name}: {exc}")
+                raise
+
+        # Reset in-memory state
+        self._create_new_index()
+        print("[Pre-Purge] Vector store purged — index is now empty.")
+
 class EmbeddingGenerator:
     """Generate embeddings using OpenAI embeddings API"""
     

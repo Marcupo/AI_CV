@@ -5,7 +5,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Briefcase, Plus, Trash2, Calendar } from "lucide-react";
+import { Briefcase, Plus, Trash2, Calendar, GripVertical, AlertTriangle } from "lucide-react";
+
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+  arrayMove,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+
+// ── Types ────────────────────────────────────────────────────────────────────
 
 interface Experience {
   id: string;
@@ -23,8 +43,167 @@ interface ProfileExperiencesProps {
   lang: "fr" | "en";
 }
 
-export default function ProfileExperiences({ data, onChange, lang }: ProfileExperiencesProps) {
-  const t = {
+// ── Sortable Card ────────────────────────────────────────────────────────────
+
+interface SortableExperienceCardProps {
+  exp: Experience;
+  index: number;
+  lang: "fr" | "en";
+  t: ReturnType<typeof useTranslations>;
+  onUpdate: (id: string, field: keyof Experience, value: string | boolean) => void;
+  onRemove: (id: string) => void;
+}
+
+function SortableExperienceCard({ exp, index, lang, t, onUpdate, onRemove }: SortableExperienceCardProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: exp.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.8 : 1,
+  };
+
+  const datesMissing = !exp.startDate && !exp.current;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`p-5 rounded-xl bg-white/5 border space-y-4 relative group ${
+        isDragging ? "border-purple-500/40 shadow-lg shadow-purple-500/10" : "border-white/10"
+      }`}
+    >
+      {/* Header with grip, badge and remove button */}
+      <div className="flex items-center justify-between border-b border-white/5 pb-4 mb-2">
+        <div className="flex items-center gap-3">
+          {/* Grip handle — always visible */}
+          <button
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-300 transition-colors touch-none"
+            title={lang === "fr" ? "Réordonner" : "Reorder"}
+          >
+            <GripVertical className="w-5 h-5" />
+          </button>
+          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 flex items-center justify-center text-white font-bold text-sm shadow-lg">
+            {index + 1}
+          </div>
+          <span className="text-white/60 font-medium text-sm tracking-wide">
+            {lang === "fr" ? "Expérience" : "Experience"}
+          </span>
+          {/* Date warning badge */}
+          {datesMissing && (
+            <span className="flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25">
+              <AlertTriangle className="w-3 h-3" />
+              {t.datesMissing}
+            </span>
+          )}
+        </div>
+
+        {/* Remove button */}
+        <button
+          onClick={() => onRemove(exp.id)}
+          className="p-1.5 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover:opacity-100"
+          title={t.remove}
+        >
+          <Trash2 className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+        {/* Company */}
+        <div className="space-y-2">
+          <Label className="text-white/80">{t.company} *</Label>
+          <Input
+            value={exp.company || ""}
+            onChange={(e) => onUpdate(exp.id, "company", e.target.value)}
+            placeholder="Google, Microsoft, etc."
+            className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400"
+          />
+        </div>
+
+        {/* Position */}
+        <div className="space-y-2">
+          <Label className="text-white/80">{t.position} *</Label>
+          <Input
+            value={exp.position || ""}
+            onChange={(e) => onUpdate(exp.id, "position", e.target.value)}
+            placeholder={lang === "fr" ? "Développeur Senior" : "Senior Developer"}
+            className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400"
+          />
+        </div>
+
+        {/* Start Date */}
+        <div className="space-y-2">
+          <Label className="text-white/80 flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-purple-400" />
+            {t.startDate}
+            {!exp.startDate && (
+              <span className="text-amber-400 text-[10px] font-bold">⚠ {t.required}</span>
+            )}
+          </Label>
+          <Input
+            type="date"
+            value={exp.startDate || ""}
+            onChange={(e) => onUpdate(exp.id, "startDate", e.target.value)}
+            className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400 [color-scheme:dark]"
+          />
+        </div>
+
+        {/* End Date */}
+        <div className="space-y-2">
+          <Label className="text-white/80 flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-purple-400" />
+            {t.endDate}
+            {!exp.endDate && !exp.current && (
+              <span className="text-amber-400 text-[10px] font-bold">⚠ {t.required}</span>
+            )}
+          </Label>
+          <div className="space-y-2">
+            <Input
+              type="date"
+              value={exp.endDate || ""}
+              onChange={(e) => onUpdate(exp.id, "endDate", e.target.value)}
+              disabled={exp.current}
+              className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400 disabled:opacity-50 [color-scheme:dark]"
+            />
+            <label className="flex items-center gap-2 text-sm text-white/70 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={exp.current}
+                onChange={(e) => {
+                  onUpdate(exp.id, "current", e.target.checked);
+                  if (e.target.checked) {
+                    onUpdate(exp.id, "endDate", "");
+                  }
+                }}
+                className="rounded border-white/20 bg-white/10 text-purple-500 focus:ring-purple-400"
+              />
+              {t.current}
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Description */}
+      <div className="space-y-2">
+        <Label className="text-white/80">{t.description}</Label>
+        <Textarea
+          value={exp.description || ""}
+          onChange={(e) => onUpdate(exp.id, "description", e.target.value)}
+          placeholder={t.descriptionPlaceholder}
+          rows={4}
+          className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400 resize-none"
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── Translations helper ──────────────────────────────────────────────────────
+
+function useTranslations(lang: "fr" | "en") {
+  return {
     title: lang === "fr" ? "Expériences Professionnelles" : "Professional Experience",
     company: lang === "fr" ? "Entreprise" : "Company",
     position: lang === "fr" ? "Poste" : "Position",
@@ -32,15 +211,30 @@ export default function ProfileExperiences({ data, onChange, lang }: ProfileExpe
     endDate: lang === "fr" ? "Date de fin" : "End Date",
     current: lang === "fr" ? "Poste actuel" : "Current position",
     description: lang === "fr" ? "Description" : "Description",
-    descriptionPlaceholder: lang === "fr" 
-      ? "Décrivez vos responsabilités et accomplissements..." 
-      : "Describe your responsibilities and achievements...",
+    descriptionPlaceholder:
+      lang === "fr"
+        ? "Décrivez vos responsabilités et accomplissements..."
+        : "Describe your responsibilities and achievements...",
     addExperience: lang === "fr" ? "Ajouter une expérience" : "Add Experience",
     remove: lang === "fr" ? "Supprimer" : "Remove",
-    emptyState: lang === "fr" 
-      ? "Aucune expérience ajoutée. Cliquez sur le bouton ci-dessous pour commencer."
-      : "No experience added. Click the button below to get started.",
+    emptyState:
+      lang === "fr"
+        ? "Aucune expérience ajoutée. Cliquez sur le bouton ci-dessous pour commencer."
+        : "No experience added. Click the button below to get started.",
+    required: lang === "fr" ? "Requis" : "Required",
+    datesMissing: lang === "fr" ? "Dates manquantes" : "Dates missing",
   };
+}
+
+// ── Main Component ───────────────────────────────────────────────────────────
+
+export default function ProfileExperiences({ data, onChange, lang }: ProfileExperiencesProps) {
+  const t = useTranslations(lang);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
@@ -63,10 +257,20 @@ export default function ProfileExperiences({ data, onChange, lang }: ProfileExpe
 
   const updateExperience = (id: string, field: keyof Experience, value: string | boolean) => {
     onChange(
-      data.map((exp) =>
-        exp.id === id ? { ...exp, [field]: value } : exp
-      )
+      data.map((exp) => (exp.id === id ? { ...exp, [field]: value } : exp))
     );
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = data.findIndex((e) => e.id === active.id);
+    const newIndex = data.findIndex((e) => e.id === over.id);
+
+    if (oldIndex !== -1 && newIndex !== -1) {
+      onChange(arrayMove(data, oldIndex, newIndex));
+    }
   };
 
   return (
@@ -79,113 +283,25 @@ export default function ProfileExperiences({ data, onChange, lang }: ProfileExpe
       </CardHeader>
       <CardContent className="space-y-4">
         {data.length === 0 ? (
-          <div className="text-center py-8 text-white/50 italic">
-            {t.emptyState}
-          </div>
+          <div className="text-center py-8 text-white/50 italic">{t.emptyState}</div>
         ) : (
-          <div className="space-y-6">
-            {data.map((exp, index) => (
-              <div
-                key={exp.id || `exp-${index}`}
-                className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-4 relative group"
-              >
-                {/* Experience number badge */}
-                <div className="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 flex items-center justify-center text-white font-bold text-sm shadow-lg">
-                  {index + 1}
-                </div>
-
-                {/* Remove button */}
-                <button
-                  onClick={() => removeExperience(exp.id)}
-                  className="absolute top-2 right-2 p-2 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover:opacity-100"
-                  title={t.remove}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  {/* Company */}
-                  <div className="space-y-2">
-                    <Label className="text-white/80">{t.company} *</Label>
-                    <Input
-                      value={exp.company || ""}
-                      onChange={(e) => updateExperience(exp.id, "company", e.target.value)}
-                      placeholder="Google, Microsoft, etc."
-                      className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400"
-                    />
-                  </div>
-
-                  {/* Position */}
-                  <div className="space-y-2">
-                    <Label className="text-white/80">{t.position} *</Label>
-                    <Input
-                      value={exp.position || ""}
-                      onChange={(e) => updateExperience(exp.id, "position", e.target.value)}
-                      placeholder={lang === "fr" ? "Développeur Senior" : "Senior Developer"}
-                      className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400"
-                    />
-                  </div>
-
-                  {/* Start Date */}
-                  <div className="space-y-2">
-                    <Label className="text-white/80 flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-purple-400" />
-                      {t.startDate}
-                    </Label>
-                    <Input
-                      type="month"
-                      value={exp.startDate || ""}
-                      onChange={(e) => updateExperience(exp.id, "startDate", e.target.value)}
-                      className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400"
-                    />
-                  </div>
-
-                  {/* End Date */}
-                  <div className="space-y-2">
-                    <Label className="text-white/80 flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-purple-400" />
-                      {t.endDate}
-                    </Label>
-                    <div className="space-y-2">
-                      <Input
-                        type="month"
-                        value={exp.endDate || ""}
-                        onChange={(e) => updateExperience(exp.id, "endDate", e.target.value)}
-                        disabled={exp.current}
-                        className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400 disabled:opacity-50"
-                      />
-                      <label className="flex items-center gap-2 text-sm text-white/70 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={exp.current}
-                          onChange={(e) => {
-                            updateExperience(exp.id, "current", e.target.checked);
-                            if (e.target.checked) {
-                              updateExperience(exp.id, "endDate", "");
-                            }
-                          }}
-                          className="rounded border-white/20 bg-white/10 text-purple-500 focus:ring-purple-400"
-                        />
-                        {t.current}
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div className="space-y-2">
-                  <Label className="text-white/80">{t.description}</Label>
-                  <Textarea
-                    value={exp.description || ""}
-                    onChange={(e) => updateExperience(exp.id, "description", e.target.value)}
-                    placeholder={t.descriptionPlaceholder}
-                    rows={4}
-                    className="bg-white/10 border-white/20 text-white placeholder-white/40 focus:border-purple-400 resize-none"
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={data.map((e) => e.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-6">
+                {data.map((exp, index) => (
+                  <SortableExperienceCard
+                    key={exp.id}
+                    exp={exp}
+                    index={index}
+                    lang={lang}
+                    t={t}
+                    onUpdate={updateExperience}
+                    onRemove={removeExperience}
                   />
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </SortableContext>
+          </DndContext>
         )}
 
         {/* Add button */}

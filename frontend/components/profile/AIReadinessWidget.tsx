@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles, User, Briefcase, GraduationCap, Wrench, Languages, FolderKanban, Heart, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Sparkles, User, Briefcase, GraduationCap, Wrench, Languages, FolderKanban, Heart, AlertCircle, CheckCircle2, ArrowRight } from "lucide-react";
 
 interface ProfileData {
   personal: {
@@ -23,9 +23,11 @@ interface ProfileData {
 interface AIReadinessWidgetProps {
   profile: ProfileData;
   lang: "fr" | "en";
+  onNavigate?: (section: string) => void;
 }
 
 interface SectionScore {
+  sectionKey: string;
   name: string;
   icon: React.ReactNode;
   score: number;
@@ -33,11 +35,12 @@ interface SectionScore {
   tip: string;
 }
 
-export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetProps) {
+export default function AIReadinessWidget({ profile, lang, onNavigate }: AIReadinessWidgetProps) {
   const t = {
     title: lang === "fr" ? "Prêt pour l'IA" : "AI Readiness",
     score: lang === "fr" ? "Score de profil" : "Profile Score",
     tips: lang === "fr" ? "Conseils IA" : "AI Tips",
+    nextSteps: lang === "fr" ? "Prochaines étapes" : "Next Steps",
     personal: lang === "fr" ? "Infos perso" : "Personal",
     experiences: lang === "fr" ? "Expériences" : "Experiences",
     education: lang === "fr" ? "Formation" : "Education",
@@ -88,6 +91,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
       personal.email,
     ].filter(Boolean).length;
     sections.push({
+      sectionKey: "personal",
       name: t.personal,
       icon: <User className="w-4 h-4" />,
       score: personalFilled >= 2 ? 20 : personalFilled * 10,
@@ -101,6 +105,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
     );
     const expScore = hasDetailedExp ? 25 : experiences.length > 0 ? 15 : 0;
     sections.push({
+      sectionKey: "experiences",
       name: t.experiences,
       icon: <Briefcase className="w-4 h-4" />,
       score: expScore,
@@ -111,6 +116,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
     // Education (15%)
     const eduScore = education.length > 0 ? 15 : 0;
     sections.push({
+      sectionKey: "education",
       name: t.education,
       icon: <GraduationCap className="w-4 h-4" />,
       score: eduScore,
@@ -122,6 +128,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
     const totalSkills = skills.reduce((acc, s) => acc + (s.items?.length || 0), 0);
     const skillScore = totalSkills >= 5 ? 20 : totalSkills >= 3 ? 15 : totalSkills > 0 ? 10 : 0;
     sections.push({
+      sectionKey: "skills",
       name: t.skills,
       icon: <Wrench className="w-4 h-4" />,
       score: skillScore,
@@ -132,6 +139,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
     // Languages (10%)
     const langScore = languages.length > 0 ? 10 : 0;
     sections.push({
+      sectionKey: "languages",
       name: t.languages,
       icon: <Languages className="w-4 h-4" />,
       score: langScore,
@@ -142,6 +150,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
     // Projects (5%)
     const projScore = projects.length > 0 ? 5 : 0;
     sections.push({
+      sectionKey: "projects",
       name: t.projects,
       icon: <FolderKanban className="w-4 h-4" />,
       score: projScore,
@@ -152,6 +161,7 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
     // Hobbies (5%)
     const hobbyScore = hobbies.length > 0 ? 5 : 0;
     sections.push({
+      sectionKey: "hobbies",
       name: t.hobbies,
       icon: <Heart className="w-4 h-4" />,
       score: hobbyScore,
@@ -261,22 +271,31 @@ export default function AIReadinessWidget({ profile, lang }: AIReadinessWidgetPr
         ))}
       </div>
 
-      {/* Tips */}
+      {/* Next Steps — Interactive CTAs */}
       {incompleteSections.length > 0 ? (
         <div className="space-y-2 pt-2 border-t border-white/10">
           <h4 className="text-xs uppercase text-white/40 font-semibold flex items-center gap-1">
             <AlertCircle className="w-3 h-3" />
-            {t.tips}
+            {t.nextSteps}
           </h4>
           <div className="space-y-2">
             {incompleteSections.slice(0, 3).map((section, idx) => (
-              <div
+              <button
                 key={idx}
-                className="text-xs text-white/60 bg-white/5 rounded-lg p-2 flex items-start gap-2"
+                onClick={() => onNavigate?.(section.sectionKey)}
+                className="w-full flex items-center gap-3 p-3 rounded-xl bg-white/5 hover:bg-purple-500/10 border border-white/10 hover:border-purple-500/30 transition-all text-left group"
               >
-                <span className="text-purple-400 mt-0.5">{section.icon}</span>
-                <span>{section.tip}</span>
-              </div>
+                <span className="text-purple-400 group-hover:text-purple-300 flex-shrink-0">
+                  {section.icon}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm text-white/70 group-hover:text-white font-medium block">
+                    {section.name}
+                  </span>
+                  <span className="text-xs text-white/40 block truncate">{section.tip}</span>
+                </div>
+                <ArrowRight className="w-4 h-4 text-white/30 group-hover:text-purple-400 flex-shrink-0 transition" />
+              </button>
             ))}
           </div>
         </div>

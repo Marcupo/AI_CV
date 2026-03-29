@@ -45,6 +45,11 @@ Tu dois générer le JSON final du CV. Pour chaque section, réfère-toi au cham
    - **PRIORITÉ AU PROFIL** : Utilise les données du profil en premier.
    - Complète avec les informations des documents si nécessaire.
 
+# TON DE RÉDACTION (CV VIBE)
+{tone_instructions}
+Applique ce ton de manière cohérente dans TOUTES les sections (Summary, Expériences, Compétences).
+Le ton doit se refléter dans le choix des verbes d'action, la structure des phrases et le niveau de langage.
+
 # FORMAT DE SORTIE (JSON STRICT)
 Réponds avec cet objet JSON (WriterCVOutput) :
 
